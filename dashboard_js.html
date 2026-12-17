@@ -6,13 +6,13 @@
 // bergantung sama sekali pada file di tablet kasir.
 // ============================================================
 
-let modeAktif = 'harian';
+let modeAktif = 'bulanan';
 let sedangMuat = false;
 
 // Versi dashboard — tampil di header ("Dashboard Owner · vX.Y").
 // Naikkan setiap rilis supaya owner bisa pastikan tablet/browser
 // sudah memuat kode terbaru (bukan cache lama).
-const APP_VERSION = '2.24';
+const APP_VERSION = '2.25';
 
 function formatRupiahDash(angka) {
   return 'Rp ' + Math.round(Number(angka) || 0).toLocaleString('id-ID');
@@ -56,23 +56,14 @@ function inisialisasiPicker() {
   selectTanggal.value = tahunIni + '-' + mmIso + '-' + dd;
   selectTanggal.addEventListener('change', muatUlangData);
 
-  // Tanggal untuk tab Harian per tanggal
-  const selectHarianTanggal = document.getElementById('selectHarianTanggal');
-  if(selectHarianTanggal){
-    selectHarianTanggal.value = tahunIni + '-' + mmIso + '-' + dd;
-    selectHarianTanggal.addEventListener('change', muatUlangData);
-  }
-  // FOUC: default mode harian → bulan/tahun hidden, tanggal harian visible
-  var _pb = document.getElementById('pickerBulanWrap'); if(_pb) _pb.style.display='none';
-  var _pt = document.getElementById('pickerTahunWrap'); if(_pt) _pt.style.display='none';
-  var _ph = document.getElementById('pickerHarianTanggalWrap'); if(_ph) _ph.style.display='flex';
+  // FOUC: default mode bulanan → picker bulan/tahun langsung terlihat
+  var _pb = document.getElementById('pickerBulanWrap'); if(_pb) _pb.style.display='flex';
+  var _pt = document.getElementById('pickerTahunWrap'); if(_pt) _pt.style.display='flex';
 }
 
 function ubahMode(mode) {
   if (mode === modeAktif) return;
   modeAktif = mode;
-  document.getElementById('modeHarianBtn').classList.toggle('active', mode === 'harian');
-  document.getElementById('modeHarianBtn').setAttribute('aria-selected', mode === 'harian');
   document.getElementById('modeBulananBtn').classList.toggle('active', mode === 'bulanan');
   document.getElementById('modeBulananBtn').setAttribute('aria-selected', mode === 'bulanan');
   document.getElementById('modeQrisBtn').classList.toggle('active', mode === 'qris');
@@ -90,10 +81,8 @@ function ubahMode(mode) {
   document.getElementById('pickerBulanWrap').style.display = (mode === 'bulanan' || mode === 'aruskas' || mode === 'mamah') ? 'flex' : 'none';
   document.getElementById('pickerTahunWrap').style.display = (mode === 'bulanan' || mode === 'aruskas' || mode === 'mamah') ? 'flex' : 'none';
   document.getElementById('pickerTanggalWrap').style.display = (isOjol || mode === 'dapur') ? 'flex' : 'none';
-  var harianWrap = document.getElementById('pickerHarianTanggalWrap');
-  if(harianWrap) harianWrap.style.display = (mode === 'harian') ? 'flex' : 'none';
 
-  const ringkasanTampil = (mode === 'harian' || mode === 'bulanan') ? '' : 'none';
+  const ringkasanTampil = (mode === 'bulanan') ? '' : 'none';
   document.querySelector('.hero-register').style.display = ringkasanTampil;
   // .kpi-strip juga dipakai panel Dapur (kpi-strip-dapur) -- pilih strip
   // ringkasan omzet secara spesifik lewat :not() supaya tidak ikut disembunyikan.
@@ -138,9 +127,7 @@ function ubahMode(mode) {
     document.getElementById('dashFooter').innerHTML = 'Sumber data: tab <strong>Transaksi</strong> &middot; tidak termasuk Transaksi Mamah';
   }
 
-  if (mode === 'harian') {
-    document.getElementById('grafikModeLabel').textContent = 'Per Hari';
-  } else if (mode === 'bulanan') {
+  if (mode === 'bulanan') {
     var _b = document.getElementById('selectBulan'); var _t = document.getElementById('selectTahun');
     var _nm = _b ? _b.options[_b.selectedIndex].text : ''; var _tv = _t ? _t.value : '';
     document.getElementById('grafikModeLabel').textContent = 'Ayam Terjual Per Hari (1–' + new Date(parseInt(_tv,10), parseInt(_b.value,10), 0).getDate() + ') · ' + _nm + ' ' + _tv;
@@ -244,36 +231,6 @@ function muatUlangData() {
     };
     google.script.run.withSuccessHandler(onSuksesDapur).withFailureHandler(onGagal)
       .ambilLogDapurHarian(parseInt(bagian[2], 10), parseInt(bagian[1], 10), parseInt(bagian[0], 10));
-    return;
-  }
-
-  if (modeAktif === 'harian') {
-    const tglInput = document.getElementById('selectHarianTanggal').value;
-    if (!tglInput) { sedangMuat = false; btn.classList.remove('is-loading'); return; }
-    const bagian = tglInput.split('-');
-    const onSuksesHarian = (res) => {
-      sedangMuat = false;
-      btn.classList.remove('is-loading');
-      if (!res || res.status !== 'ok') { tampilkanError(); return; }
-      // Reuse renderDashboard for per-tanggal by mapping minimal fields
-      document.getElementById('figPeriode').textContent = res.periodeLabel.toUpperCase();
-      document.getElementById('figGrandTotal').textContent = formatRupiahDash(res.grandTotal);
-      document.getElementById('kpiRataRata').textContent = formatRupiahDash(res.grandTotal);
-      document.getElementById('kpiAyam').textContent = (res.ayamTerjual || 0).toLocaleString('id-ID') + ' pcs';
-      document.getElementById('kpiAyamRata').textContent = 'hari ini';
-      document.getElementById('kpiNasi').textContent = (res.nasiTerjual || 0).toLocaleString('id-ID') + ' porsi';
-      document.getElementById('kpiNasiKg').textContent = '~' + (Number(res.nasiLiter)||0).toLocaleString('id-ID', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' L';
-      var kpiCashEl=document.getElementById('kpiCash'); if(kpiCashEl) kpiCashEl.textContent = formatRupiahDash(res.totalCash || 0);
-      document.getElementById('kpiIncome').textContent = formatRupiahDash(res.incomeKotor !== undefined ? res.incomeKotor : res.grandTotal);
-      document.getElementById('kpiPengeluaran').textContent = formatRupiahDash(res.totalPengeluaran || 0);
-      try{
-        renderChart({labels:[String(res.tanggal)], values:[res.grandTotal]});
-        renderMetode([], res.grandTotal);
-      }catch(e){}
-      if (!res.adaData) document.getElementById('emptyState').style.display = 'block';
-      else document.getElementById('emptyState').style.display = 'none';
-    };
-    google.script.run.withSuccessHandler(onSuksesHarian).withFailureHandler(onGagal).ambilRekapPerHari(parseInt(bagian[2],10), parseInt(bagian[1],10), parseInt(bagian[0],10));
     return;
   }
 
