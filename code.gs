@@ -1427,6 +1427,7 @@ function ambilRekapHarian(bulan, tahun) {
     var metodeMap = {};    // metode -> { nilai, jumlah }
     var grandTotal = 0;
     var hariSet = {};
+    var harianMap = {};   // tanggal -> { total, kanal: {kanal -> nilai} }
 
     Object.keys(hasilKumpul.notaMap).forEach(function(key) {
       var nota = hasilKumpul.notaMap[key];
@@ -1436,6 +1437,10 @@ function ambilRekapHarian(bulan, tahun) {
       hariSet[nota.tanggal] = true;
 
       var kanal = _kanalMetode(nota.metode);
+      if (!harianMap[nota.tanggal]) harianMap[nota.tanggal] = { total: 0, kanal: {} };
+      harianMap[nota.tanggal].total += nett;
+      harianMap[nota.tanggal].kanal[kanal] = (harianMap[nota.tanggal].kanal[kanal] || 0) + nett;
+
       if (!metodeMap[kanal]) metodeMap[kanal] = { nilai: 0, jumlah: 0 };
       metodeMap[kanal].nilai += nett;
       metodeMap[kanal].jumlah += 1;
@@ -1462,6 +1467,22 @@ function ambilRekapHarian(bulan, tahun) {
     var metodeArr = _susunMetodeArr(metodeMap);
     var totalCash = metodeMap["Cash"] ? Math.round(metodeMap["Cash"].nilai) : 0;
 
+    // Rincian per hari: hanya tanggal yang ada transaksi (urut 1..akhir bulan).
+    // Semua kanal baku selalu disertakan (0 bila kosong) + kanal lain bila ada.
+    var kanalUrut = _URUTAN_KANAL_METODE.slice();
+    Object.keys(metodeMap).forEach(function(k) {
+      if (kanalUrut.indexOf(k) === -1) kanalUrut.push(k);
+    });
+    var harianArr = [];
+    for (var hd = 1; hd <= jumlahHariDalamBulan; hd++) {
+      if (!harianMap[hd]) continue;
+      var isiKanal = {};
+      kanalUrut.forEach(function(k) {
+        isiKanal[k] = Math.round(harianMap[hd].kanal[k] || 0);
+      });
+      harianArr.push({ tanggal: hd, total: Math.round(harianMap[hd].total), kanal: isiKanal });
+    }
+
     return {
       status: "ok",
       mode: "harian",
@@ -1477,6 +1498,7 @@ function ambilRekapHarian(bulan, tahun) {
       incomeKotor: Math.round(grandTotal - totalPengeluaran),
       totalPengeluaran: Math.round(totalPengeluaran),
       metode: metodeArr,
+      harian: harianArr,
       chart: { labels: chartLabels, values: chartValues },
       chartAyam: { labels: chartLabels.slice(), values: chartAyamValues },
       jumlahHariDalamBulan: jumlahHariDalamBulan,

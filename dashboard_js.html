@@ -12,7 +12,7 @@ let sedangMuat = false;
 // Versi dashboard — tampil di header ("Dashboard Owner · vX.Y").
 // Naikkan setiap rilis supaya owner bisa pastikan tablet/browser
 // sudah memuat kode terbaru (bukan cache lama).
-const APP_VERSION = '2.27';
+const APP_VERSION = '2.28';
 
 function formatRupiahDash(angka) {
   return 'Rp ' + Math.round(Number(angka) || 0).toLocaleString('id-ID');
@@ -91,6 +91,8 @@ function ubahMode(mode) {
   document.querySelector('.kpi-strip:not(.kpi-strip-dapur)').style.display = ringkasanTampil;
   document.querySelector('.panel-chart').style.display = ringkasanTampil;
   document.querySelector('.panel-nota').style.display = ringkasanTampil;
+  var pHarianMetode = document.getElementById('panelHarianMetode');
+  if (pHarianMetode) pHarianMetode.style.display = (mode === 'bulanan') ? '' : 'none';
   document.getElementById('panelQris').style.display = (mode === 'qris') ? 'block' : 'none';
   var pShopee=document.getElementById('panelShopee'); if(pShopee) pShopee.style.display=(mode==='shopee')?'block':'none';
   var pGrab=document.getElementById('panelGrab'); if(pGrab) pGrab.style.display=(mode==='grab')?'block':'none';
@@ -305,6 +307,7 @@ function renderDashboard(res, opts) {
     console.error('Gagal render grafik:', errChart);
   }
   renderMetode(res.metode, res.grandTotal);
+  if (res.harian) renderHarianMetode(res.harian, res.metode, res.grandTotal);
 
   if (!res.adaData) {
     document.getElementById('emptyState').style.display = 'block';
@@ -433,6 +436,60 @@ function renderMetode(metodeArr, grandTotal) {
       <span class="nota-value">${formatRupiahDash(grandTotal || 0)}</span>
     </div>`;
   wrap.appendChild(totalWrap);
+}
+
+// Rincian pembayaran per hari (tab Bulanan): tabel tanggal x kanal.
+// Semua kanal dari res.metode selalu tampil (0 ditulis 0), angka penuh.
+function renderHarianMetode(harianArr, metodeArr, grandTotal) {
+  const head = document.getElementById('tabelHarianHead');
+  const body = document.getElementById('tabelHarianBody');
+  const foot = document.getElementById('tabelHarianFoot');
+  if (!head || !body || !foot) return;
+  head.innerHTML = '';
+  body.innerHTML = '';
+  foot.innerHTML = '';
+
+  const metode = metodeArr || [];
+  const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('id-ID');
+  const buat = (tag, teks, kelas) => {
+    const el = document.createElement(tag);
+    el.textContent = teks;            // textContent: label kanal dari sheet tidak pernah jadi HTML
+    if (kelas) el.className = kelas;
+    return el;
+  };
+
+  // Header: TGL | kanal... | TOTAL
+  head.appendChild(buat('th', 'TGL'));
+  metode.forEach(function(m) { head.appendChild(buat('th', m.label)); });
+  head.appendChild(buat('th', 'TOTAL', 'kol-total'));
+
+  if (!harianArr || harianArr.length === 0) {
+    const tr = document.createElement('tr');
+    const td = buat('td', 'Belum ada transaksi');
+    td.colSpan = metode.length + 2;
+    td.style.textAlign = 'center';
+    td.style.color = 'var(--text-dim, #a89a8c)';
+    tr.appendChild(td);
+    body.appendChild(tr);
+  } else {
+    harianArr.forEach(function(row) {
+      const tr = document.createElement('tr');
+      tr.appendChild(buat('td', String(row.tanggal)));
+      metode.forEach(function(m) {
+        const nilai = (row.kanal && row.kanal[m.label]) || 0;
+        tr.appendChild(buat('td', fmt(nilai)));
+      });
+      tr.appendChild(buat('td', fmt(row.total), 'kol-total'));
+      body.appendChild(tr);
+    });
+  }
+
+  // Footer: total tiap kanal + grand total (cek silang dengan Rasio Metode)
+  const trF = document.createElement('tr');
+  trF.appendChild(buat('td', 'TOTAL'));
+  metode.forEach(function(m) { trF.appendChild(buat('td', fmt(m.nilai))); });
+  trF.appendChild(buat('td', fmt(grandTotal), 'kol-total'));
+  foot.appendChild(trF);
 }
 
 function renderArusKas(res) {

@@ -660,3 +660,14 @@ html, body {
   .btn-refresh.is-loading i { animation: none; }
   * { transition: none !important; }
 }
+/* ===== Rincian pembayaran per hari (tab Bulanan) ===== */
+.panel-harian .harian-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -6px; padding: 0 6px; }
+.panel-harian .harian-table { width: 100%; min-width: 540px; table-layout: fixed; border-collapse: collapse; font-size: 0.74rem; font-variant-numeric: tabular-nums; }
+.panel-harian .harian-table th { font-size: 0.58rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); font-weight: 600; text-align: right; padding: 5px 7px; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.panel-harian .harian-table th:first-child,
+.panel-harian .harian-table td:first-child { text-align: left; position: sticky; left: 0; background: var(--panel); z-index: 1; width: 54px; max-width: 54px; }
+.panel-harian .harian-table td { padding: 6px 7px; text-align: right; white-space: nowrap; border-bottom: 1px solid rgba(64, 50, 38, 0.55); }
+.panel-harian .harian-table tbody tr:nth-child(even) td { background: rgba(255, 255, 255, 0.018); }
+.panel-harian .harian-table tbody tr:nth-child(even) td:first-child { background: var(--panel); }
+.panel-harian .harian-table tfoot td { font-weight: 700; border-top: 1px solid var(--line); border-bottom: none; padding-top: 9px; }
+.panel-harian .harian-table .kol-total { width: 88px; font-weight: 600; }
