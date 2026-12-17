@@ -12,7 +12,7 @@ let sedangMuat = false;
 // Versi dashboard — tampil di header ("Dashboard Owner · vX.Y").
 // Naikkan setiap rilis supaya owner bisa pastikan tablet/browser
 // sudah memuat kode terbaru (bukan cache lama).
-const APP_VERSION = '2.26';
+const APP_VERSION = '2.27';
 
 function formatRupiahDash(angka) {
   return 'Rp ' + Math.round(Number(angka) || 0).toLocaleString('id-ID');
@@ -422,6 +422,17 @@ function renderMetode(metodeArr, grandTotal) {
     `;
     wrap.appendChild(row);
   });
+
+  // Baris Total — cek silang jumlah seluruh kanal vs omzet bersih
+  const totalWrap = document.createElement('div');
+  totalWrap.className = 'nota-row-wrap';
+  totalWrap.innerHTML = `
+    <div class="nota-row" style="font-weight:700;border-top:1px dashed var(--line, #d9d9d9);margin-top:4px;padding-top:6px;">
+      <span class="nota-label">Total</span>
+      <span class="nota-leader"></span>
+      <span class="nota-value">${formatRupiahDash(grandTotal || 0)}</span>
+    </div>`;
+  wrap.appendChild(totalWrap);
 }
 
 function renderArusKas(res) {

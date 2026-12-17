@@ -1379,6 +1379,36 @@ function _nettNota(nota) {
   return Math.max(0, nota.rawTotal - potongan);
 }
 
+// ---- Normalisasi label metode pembayaran untuk rekap dashboard ----
+// Kolom "Pembayaran" di sheet bisa beda kapitalisasi (Grab/grab,
+// Shoppee/shoppee, Qris/qris) dan GoFood dicatat sebagai "gojek".
+// Dipetakan ke 5 kanal baku supaya rincian tidak terpecah dua baris.
+function _kanalMetode(m) {
+  var s = (m === null || m === undefined) ? "" : m.toString().trim();
+  var l = s.toLowerCase();
+  if (l === "cash" || l === "") return "Cash";
+  if (l === "qris") return "QRIS";
+  if (l.indexOf("shopee") !== -1 || l.indexOf("shoppee") !== -1) return "Shopee";
+  if (l.indexOf("grab") !== -1) return "Grab";
+  if (l.indexOf("gojek") !== -1 || l.indexOf("gofood") !== -1) return "GoFood";
+  return "Lainnya: " + s;
+}
+var _URUTAN_KANAL_METODE = ["Cash", "QRIS", "GoFood", "Grab", "Shopee"];
+
+function _susunMetodeArr(metodeMap) {
+  var arr = [];
+  _URUTAN_KANAL_METODE.forEach(function(k) {
+    var v = metodeMap[k] || { nilai: 0, jumlah: 0 };
+    arr.push({ label: k, nilai: Math.round(v.nilai), jumlah: v.jumlah });
+  });
+  Object.keys(metodeMap).forEach(function(k) {
+    if (_URUTAN_KANAL_METODE.indexOf(k) === -1) {
+      arr.push({ label: k, nilai: Math.round(metodeMap[k].nilai), jumlah: metodeMap[k].jumlah });
+    }
+  });
+  return arr;
+}
+
 // Rekap HARIAN dalam 1 bulan (dipakai mode "Harian" di dashboard).
 function ambilRekapHarian(bulan, tahun) {
   try {
@@ -1405,9 +1435,10 @@ function ambilRekapHarian(bulan, tahun) {
       totalPerHari[nota.tanggal] = (totalPerHari[nota.tanggal] || 0) + nett;
       hariSet[nota.tanggal] = true;
 
-      if (!metodeMap[nota.metode]) metodeMap[nota.metode] = { nilai: 0, jumlah: 0 };
-      metodeMap[nota.metode].nilai += nett;
-      metodeMap[nota.metode].jumlah += 1;
+      var kanal = _kanalMetode(nota.metode);
+      if (!metodeMap[kanal]) metodeMap[kanal] = { nilai: 0, jumlah: 0 };
+      metodeMap[kanal].nilai += nett;
+      metodeMap[kanal].jumlah += 1;
     });
 
     var jumlahHariAdaTransaksi = Object.keys(hariSet).length;
@@ -1428,11 +1459,8 @@ function ambilRekapHarian(bulan, tahun) {
       chartAyamValues.push(hasilKumpul.ayamQtyPerHari[keyAyam] || 0);
     }
 
-    var metodeArr = Object.keys(metodeMap).map(function(k) {
-      return { label: k, nilai: Math.round(metodeMap[k].nilai), jumlah: metodeMap[k].jumlah };
-    }).sort(function(a, b) { return b.nilai - a.nilai; });
-    var totalCash = 0;
-    Object.keys(metodeMap).forEach(function(k){ if(k.toLowerCase()==="cash") totalCash = Math.round(metodeMap[k].nilai); });
+    var metodeArr = _susunMetodeArr(metodeMap);
+    var totalCash = metodeMap["Cash"] ? Math.round(metodeMap["Cash"].nilai) : 0;
 
     return {
       status: "ok",
@@ -1530,9 +1558,10 @@ function ambilRekapBulanan(tahun) {
       bulanSet[nota.bulan] = true;
       if ((nota.metode || "").toString().toLowerCase() === "cash") totalCash += nett;
 
-      if (!metodeMap[nota.metode]) metodeMap[nota.metode] = { nilai: 0, jumlah: 0 };
-      metodeMap[nota.metode].nilai += nett;
-      metodeMap[nota.metode].jumlah += 1;
+      var kanalB = _kanalMetode(nota.metode);
+      if (!metodeMap[kanalB]) metodeMap[kanalB] = { nilai: 0, jumlah: 0 };
+      metodeMap[kanalB].nilai += nett;
+      metodeMap[kanalB].jumlah += 1;
     });
 
     var jumlahBulanAdaTransaksi = Object.keys(bulanSet).length;
@@ -1557,9 +1586,7 @@ function ambilRekapBulanan(tahun) {
     var chartAyamValues = [];
     for (var m2 = 1; m2 <= 12; m2++) chartAyamValues.push(ayamPerBulan[m2] || 0);
 
-    var metodeArr = Object.keys(metodeMap).map(function(k) {
-      return { label: k, nilai: Math.round(metodeMap[k].nilai), jumlah: metodeMap[k].jumlah };
-    }).sort(function(a, b) { return b.nilai - a.nilai; });
+    var metodeArr = _susunMetodeArr(metodeMap);
 
     return {
       status: "ok",
