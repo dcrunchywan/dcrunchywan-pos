@@ -12,7 +12,7 @@ let sedangMuat = false;
 // Versi dashboard — tampil di header ("Dashboard Owner · vX.Y").
 // Naikkan setiap rilis supaya owner bisa pastikan tablet/browser
 // sudah memuat kode terbaru (bukan cache lama).
-const APP_VERSION = '2.25';
+const APP_VERSION = '2.26';
 
 function formatRupiahDash(angka) {
   return 'Rp ' + Math.round(Number(angka) || 0).toLocaleString('id-ID');
@@ -66,6 +66,8 @@ function ubahMode(mode) {
   modeAktif = mode;
   document.getElementById('modeBulananBtn').classList.toggle('active', mode === 'bulanan');
   document.getElementById('modeBulananBtn').setAttribute('aria-selected', mode === 'bulanan');
+  var tahunanBtn = document.getElementById('modeTahunanBtn');
+  if (tahunanBtn) { tahunanBtn.classList.toggle('active', mode === 'tahunan'); tahunanBtn.setAttribute('aria-selected', mode === 'tahunan'); }
   document.getElementById('modeQrisBtn').classList.toggle('active', mode === 'qris');
   document.getElementById('modeQrisBtn').setAttribute('aria-selected', mode === 'qris');
   var shopeeBtn=document.getElementById('modeShopeeBtn'); if(shopeeBtn){ shopeeBtn.classList.toggle('active', mode==='shopee'); shopeeBtn.setAttribute('aria-selected', mode==='shopee'); }
@@ -79,10 +81,10 @@ function ubahMode(mode) {
 
   var isOjol = (mode==='qris'||mode==='shopee'||mode==='grab'||mode==='gofood');
   document.getElementById('pickerBulanWrap').style.display = (mode === 'bulanan' || mode === 'aruskas' || mode === 'mamah') ? 'flex' : 'none';
-  document.getElementById('pickerTahunWrap').style.display = (mode === 'bulanan' || mode === 'aruskas' || mode === 'mamah') ? 'flex' : 'none';
+  document.getElementById('pickerTahunWrap').style.display = (mode === 'bulanan' || mode === 'tahunan' || mode === 'aruskas' || mode === 'mamah') ? 'flex' : 'none';
   document.getElementById('pickerTanggalWrap').style.display = (isOjol || mode === 'dapur') ? 'flex' : 'none';
 
-  const ringkasanTampil = (mode === 'bulanan') ? '' : 'none';
+  const ringkasanTampil = (mode === 'bulanan' || mode === 'tahunan') ? '' : 'none';
   document.querySelector('.hero-register').style.display = ringkasanTampil;
   // .kpi-strip juga dipakai panel Dapur (kpi-strip-dapur) -- pilih strip
   // ringkasan omzet secara spesifik lewat :not() supaya tidak ikut disembunyikan.
@@ -131,6 +133,9 @@ function ubahMode(mode) {
     var _b = document.getElementById('selectBulan'); var _t = document.getElementById('selectTahun');
     var _nm = _b ? _b.options[_b.selectedIndex].text : ''; var _tv = _t ? _t.value : '';
     document.getElementById('grafikModeLabel').textContent = 'Ayam Terjual Per Hari (1–' + new Date(parseInt(_tv,10), parseInt(_b.value,10), 0).getDate() + ') · ' + _nm + ' ' + _tv;
+  } else if (mode === 'tahunan') {
+    var _tt = document.getElementById('selectTahun');
+    document.getElementById('grafikModeLabel').textContent = 'Omzet & Ayam per Bulan · ' + (_tt ? _tt.value : '');
   }
   muatUlangData();
 }
@@ -234,6 +239,20 @@ function muatUlangData() {
     return;
   }
 
+  if (modeAktif === 'tahunan') {
+    const tahunTahunan = document.getElementById('selectTahun').value;
+    const onSuksesTahunan = (res) => {
+      sedangMuat = false;
+      btn.classList.remove('is-loading');
+      if (!res || res.status !== 'ok') { tampilkanError(); return; }
+      renderDashboard(res, { labelRata: 'Rata-rata / Bulan', rata: res.rataRataPerBulan,
+                             ayamRata: res.ayamRataRataPerBulan, satuan: 'bulan' });
+    };
+    google.script.run.withSuccessHandler(onSuksesTahunan).withFailureHandler(onGagal)
+      .ambilRekapBulanan(parseInt(tahunTahunan, 10));
+    return;
+  }
+
   // Bulanan: month picker 1..akhir bulan
   const bulan = document.getElementById('selectBulan').value;
   const tahun = document.getElementById('selectTahun').value;
@@ -261,12 +280,15 @@ function tampilkanError() {
 
 let chartInstance = null;
 
-function renderDashboard(res) {
+function renderDashboard(res, opts) {
+  opts = opts || {};
   document.getElementById('figPeriode').textContent = res.periodeLabel.toUpperCase();
   document.getElementById('figGrandTotal').textContent = formatRupiahDash(res.grandTotal);
-  document.getElementById('kpiRataRata').textContent = formatRupiahDash(res.rataRataPerHari);
+  var lblRata = document.getElementById('kpiRataLabel');
+  if (lblRata) lblRata.textContent = opts.labelRata || 'Rata-rata / Hari';
+  document.getElementById('kpiRataRata').textContent = formatRupiahDash(opts.rata !== undefined ? opts.rata : res.rataRataPerHari);
   document.getElementById('kpiAyam').textContent = (res.ayamTerjual || 0).toLocaleString('id-ID') + ' pcs';
-  document.getElementById('kpiAyamRata').textContent = 'rata-rata ' + (res.ayamRataRataPerHari || 0).toLocaleString('id-ID') + ' pcs/hari';
+  document.getElementById('kpiAyamRata').textContent = 'rata-rata ' + (opts.ayamRata !== undefined ? opts.ayamRata : (res.ayamRataRataPerHari || 0)).toLocaleString('id-ID') + ' pcs/' + (opts.satuan || 'hari');
   document.getElementById('kpiNasi').textContent = (res.nasiTerjual || 0).toLocaleString('id-ID') + ' porsi';
   document.getElementById('kpiNasiKg').textContent = '~' + (Number(res.nasiLiter)||0).toLocaleString('id-ID', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' L';
   var kpiCashEl=document.getElementById('kpiCash'); if(kpiCashEl) kpiCashEl.textContent = formatRupiahDash(res.totalCash || 0);

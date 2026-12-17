@@ -1520,6 +1520,7 @@ function ambilRekapBulanan(tahun) {
     var metodeMap = {};
     var grandTotal = 0;
     var bulanSet = {};
+    var totalCash = 0;
 
     Object.keys(hasilKumpul.notaMap).forEach(function(key) {
       var nota = hasilKumpul.notaMap[key];
@@ -1527,6 +1528,7 @@ function ambilRekapBulanan(tahun) {
       grandTotal += nett;
       totalPerBulan[nota.bulan] = (totalPerBulan[nota.bulan] || 0) + nett;
       bulanSet[nota.bulan] = true;
+      if ((nota.metode || "").toString().toLowerCase() === "cash") totalCash += nett;
 
       if (!metodeMap[nota.metode]) metodeMap[nota.metode] = { nilai: 0, jumlah: 0 };
       metodeMap[nota.metode].nilai += nett;
@@ -1545,6 +1547,16 @@ function ambilRekapBulanan(tahun) {
       chartValues.push(Math.round(totalPerBulan[m] || 0));
     }
 
+    // Ayam terjual per bulan (key ayamQtyPerHari = "tahun-bulan-tanggal")
+    var ayamPerBulan = {};
+    Object.keys(hasilKumpul.ayamQtyPerHari).forEach(function(key) {
+      var bagian = key.split("-");
+      var bln = parseInt(bagian[1], 10);
+      ayamPerBulan[bln] = (ayamPerBulan[bln] || 0) + hasilKumpul.ayamQtyPerHari[key];
+    });
+    var chartAyamValues = [];
+    for (var m2 = 1; m2 <= 12; m2++) chartAyamValues.push(ayamPerBulan[m2] || 0);
+
     var metodeArr = Object.keys(metodeMap).map(function(k) {
       return { label: k, nilai: Math.round(metodeMap[k].nilai), jumlah: metodeMap[k].jumlah };
     }).sort(function(a, b) { return b.nilai - a.nilai; });
@@ -1555,12 +1567,18 @@ function ambilRekapBulanan(tahun) {
       periodeLabel: "Tahun " + tahunNum,
       grandTotal: Math.round(grandTotal),
       rataRataPerHari: jumlahBulanAdaTransaksi > 0 ? Math.round(grandTotal / jumlahBulanAdaTransaksi) : 0,
+      rataRataPerBulan: jumlahBulanAdaTransaksi > 0 ? Math.round(grandTotal / jumlahBulanAdaTransaksi) : 0,
       ayamTerjual: hasilKumpul.ayamTotalQty,
       ayamRataRataPerHari: jumlahBulanAdaTransaksi > 0 ? Math.round(hasilKumpul.ayamTotalQty / jumlahBulanAdaTransaksi) : 0,
+      ayamRataRataPerBulan: jumlahBulanAdaTransaksi > 0 ? Math.round(hasilKumpul.ayamTotalQty / jumlahBulanAdaTransaksi) : 0,
+      totalCash: Math.round(totalCash),
+      nasiTerjual: hasilKumpul.nasiTotalQty,
+      nasiLiter: parseFloat((hasilKumpul.nasiTotalQty / PORSI_NASI_PER_LITER).toFixed(2)),
       incomeKotor: Math.round(grandTotal - totalPengeluaran),
       totalPengeluaran: Math.round(totalPengeluaran),
       metode: metodeArr,
       chart: { labels: chartLabels, values: chartValues },
+      chartAyam: { labels: chartLabels.slice(), values: chartAyamValues },
       adaData: Object.keys(hasilKumpul.notaMap).length > 0
     };
   } catch (e) {
