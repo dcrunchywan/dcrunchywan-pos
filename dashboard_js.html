@@ -12,7 +12,7 @@ let sedangMuat = false;
 // Versi dashboard — tampil di header ("Dashboard Owner · vX.Y").
 // Naikkan setiap rilis supaya owner bisa pastikan tablet/browser
 // sudah memuat kode terbaru (bukan cache lama).
-const APP_VERSION = '2.28';
+const APP_VERSION = '2.29';
 
 function formatRupiahDash(angka) {
   return 'Rp ' + Math.round(Number(angka) || 0).toLocaleString('id-ID');
@@ -484,12 +484,12 @@ function renderHarianMetode(harianArr, metodeArr, grandTotal) {
     });
   }
 
-  // Footer: total tiap kanal + grand total (cek silang dengan Rasio Metode)
-  const trF = document.createElement('tr');
-  trF.appendChild(buat('td', 'TOTAL'));
-  metode.forEach(function(m) { trF.appendChild(buat('td', fmt(m.nilai))); });
-  trF.appendChild(buat('td', fmt(grandTotal), 'kol-total'));
-  foot.appendChild(trF);
+  // Footer: total tiap kanal + grand total (cek silang dengan Rasio Metode).
+  // #tabelHarianFoot sudah berupa <tr> — isi <td> langsung ke situ supaya
+  // sel-sel footer tetap satu baris dan sejajar dengan kolomnya masing-masing.
+  foot.appendChild(buat('td', 'TOTAL'));
+  metode.forEach(function(m) { foot.appendChild(buat('td', fmt(m.nilai))); });
+  foot.appendChild(buat('td', fmt(grandTotal), 'kol-total'));
 }
 
 function renderArusKas(res) {
